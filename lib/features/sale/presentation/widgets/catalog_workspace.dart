@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -7,7 +8,10 @@ import 'package:sr_pos/features/sale/domain/models/catalog_ingredient.dart';
 import 'package:sr_pos/features/sale/domain/services/catalog_ingredient_image_picker.dart';
 import 'package:sr_pos/features/sale/presentation/view_models/sale_cubit.dart';
 import 'package:sr_pos/features/sale/presentation/view_models/sale_ui_state.dart';
+import 'package:sr_pos/features/sale/presentation/widgets/catalog_action_popup.dart';
 import 'package:sr_pos/features/sale/presentation/widgets/catalog_ingredient_form.dart';
+import 'package:sr_pos/features/sale/presentation/widgets/catalog_ingredient_stock_dialog.dart';
+import 'package:sr_pos/features/sale/presentation/widgets/catalog_product_form.dart';
 import 'package:sr_pos/features/sale/presentation/widgets/sale_product_catalog.dart';
 
 enum CatalogSection {
@@ -25,16 +29,6 @@ enum CatalogSection {
   categories(
     'Kategori',
     Icons.category_outlined,
-    CatalogNavigationGroup.settings,
-  ),
-  addOnGroups(
-    'Grup tambahan',
-    Icons.layers_outlined,
-    CatalogNavigationGroup.settings,
-  ),
-  feesAndCharges(
-    'Biaya & pungutan',
-    Icons.payments_outlined,
     CatalogNavigationGroup.settings,
   );
 
@@ -89,7 +83,7 @@ class CatalogWorkspace extends StatelessWidget {
                   itemCount:
                       state.categoryCounts[SaleCategoryFilter.all] ??
                       state.products.length,
-                  ingredientCount: cubit.catalogIngredientCount,
+                  ingredientCount: state.catalogIngredientCount,
                   selectedSection: selectedSection,
                   showSectionChevrons:
                       navigationWidth >=
@@ -104,6 +98,7 @@ class CatalogWorkspace extends StatelessWidget {
                   cubit: cubit,
                   searchController: searchController,
                   selectedSection: selectedSection,
+                  onSectionSelected: onSectionSelected,
                   catalogIngredientImagePicker: catalogIngredientImagePicker,
                 ),
               ),
@@ -187,12 +182,13 @@ class _CatalogNavigationPanel extends StatelessWidget {
   }
 }
 
-class _CatalogItemsPanel extends StatelessWidget {
+class _CatalogItemsPanel extends StatefulWidget {
   const _CatalogItemsPanel({
     required this.state,
     required this.cubit,
     required this.searchController,
     required this.selectedSection,
+    required this.onSectionSelected,
     required this.catalogIngredientImagePicker,
   });
 
@@ -200,10 +196,112 @@ class _CatalogItemsPanel extends StatelessWidget {
   final SaleCubit cubit;
   final TextEditingController searchController;
   final CatalogSection selectedSection;
+  final ValueChanged<CatalogSection> onSectionSelected;
   final CatalogIngredientImagePicker? catalogIngredientImagePicker;
 
   @override
+  State<_CatalogItemsPanel> createState() => _CatalogItemsPanelState();
+}
+
+class _CatalogItemsPanelState extends State<_CatalogItemsPanel> {
+  final Set<String> _selectedIngredientNames = <String>{};
+
+  @override
+  void didUpdateWidget(covariant _CatalogItemsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedSection != widget.selectedSection &&
+        widget.selectedSection != CatalogSection.ingredients) {
+      _selectedIngredientNames.clear();
+    }
+  }
+
+  void _toggleIngredientSelection(String name) {
+    final key = name.trim().toLowerCase();
+    setState(() {
+      if (!_selectedIngredientNames.add(key)) {
+        _selectedIngredientNames.remove(key);
+      }
+    });
+  }
+
+  Future<void> _confirmDeleteSelected(BuildContext context) async {
+    final selectedNames = List<String>.unmodifiable(_selectedIngredientNames);
+    final selectedCount = selectedNames.length;
+    if (selectedCount == 0) return;
+
+    final confirmed = await showSrDeleteConfirmationDialog(
+      context: context,
+      barrierLabel: 'Tutup konfirmasi hapus bahan baku',
+      title: 'Hapus bahan baku terpilih?',
+      message:
+          'Hapus $selectedCount bahan baku beserta data dan riwayat stoknya?',
+      semanticLabel: 'Konfirmasi hapus bahan baku terpilih',
+    );
+    if (confirmed != true || !mounted) return;
+
+    final deletedCount = widget.cubit.deleteCatalogIngredients(selectedNames);
+    setState(_selectedIngredientNames.clear);
+    if (deletedCount == 0 || !context.mounted) return;
+
+    showSrToast(
+      context: context,
+      message: '$deletedCount bahan baku berhasil dihapus.',
+      tone: SrFeedbackTone.success,
+      leading: const SrIcon(Icons.check_circle_outline_rounded),
+    );
+  }
+
+  Future<void> _confirmDeleteIngredient(
+    BuildContext context,
+    CatalogIngredient ingredient,
+  ) async {
+    final confirmed = await showSrDeleteConfirmationDialog(
+      context: context,
+      barrierLabel: 'Tutup konfirmasi hapus bahan baku',
+      title: 'Hapus bahan baku?',
+      message: 'Hapus ${ingredient.name} beserta data dan riwayat stoknya?',
+      semanticLabel: 'Konfirmasi hapus bahan baku ${ingredient.name}',
+    );
+    if (confirmed != true || !mounted) return;
+
+    final deletedCount = widget.cubit.deleteCatalogIngredients([
+      ingredient.name,
+    ]);
+    if (deletedCount == 0 || !context.mounted) return;
+
+    showSrToast(
+      context: context,
+      message: '${ingredient.name} berhasil dihapus.',
+      tone: SrFeedbackTone.success,
+      leading: const SrIcon(Icons.check_circle_outline_rounded),
+    );
+  }
+
+  Future<void> _editProduct(
+    BuildContext context,
+    SaleProductViewData product,
+  ) async {
+    await showEditCatalogProductDialog(
+      context: context,
+      cubit: widget.cubit,
+      searchController: widget.searchController,
+      product: product,
+      imagePicker: widget.catalogIngredientImagePicker,
+      onCreateIngredient: () {
+        widget.searchController.clear();
+        widget.cubit.updateQuery('');
+        widget.onSectionSelected(CatalogSection.ingredients);
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final state = widget.state;
+    final cubit = widget.cubit;
+    final searchController = widget.searchController;
+    final selectedSection = widget.selectedSection;
+    final catalogIngredientImagePicker = widget.catalogIngredientImagePicker;
     final colors = Theme.of(context).colorScheme;
 
     return Padding(
@@ -224,20 +322,66 @@ class _CatalogItemsPanel extends StatelessWidget {
                   ),
                 ),
               ),
-              if (selectedSection == CatalogSection.ingredients) ...[
+              if (selectedSection == CatalogSection.items) ...[
+                const SizedBox(width: SrSpacing.space8),
+                SizedBox(
+                  width: _CatalogLayout.addButtonWidth,
+                  child: SrButton(
+                    label: 'Tambah',
+                    leadingIcon: const SrIcon(
+                      Icons.add_rounded,
+                      size: SrIconSize.small,
+                    ),
+                    variant: SrButtonVariant.primary,
+                    size: SrComponentSize.small,
+                    semanticLabel: 'Tambah menu',
+                    onPressed: () => showAddCatalogProductDialog(
+                      context: context,
+                      cubit: cubit,
+                      searchController: searchController,
+                      ingredients: cubit.catalogIngredients,
+                      imagePicker: catalogIngredientImagePicker,
+                      onCreateIngredient: () {
+                        searchController.clear();
+                        cubit.updateQuery('');
+                        widget.onSectionSelected(CatalogSection.ingredients);
+                      },
+                    ),
+                  ),
+                ),
+              ],
+              if (selectedSection == CatalogSection.ingredients &&
+                  _selectedIngredientNames.isNotEmpty) ...[
                 const SizedBox(width: SrSpacing.space8),
                 SrButton(
-                  label: 'Tambah',
-                  leadingIcon: const SrIcon(Icons.add_rounded),
-                  variant: SrButtonVariant.primary,
+                  label: 'Hapus terpilih',
+                  leadingIcon: const SrIcon(Icons.delete_outline_rounded),
+                  variant: SrButtonVariant.destructiveFilled,
                   size: SrComponentSize.small,
-                  isLoading: false,
-                  semanticLabel: 'Tambah bahan baku',
-                  onPressed: () => showAddCatalogIngredientDialog(
-                    context: context,
-                    cubit: cubit,
-                    searchController: searchController,
-                    imagePicker: catalogIngredientImagePicker,
+                  semanticLabel:
+                      'Hapus ${_selectedIngredientNames.length} bahan baku terpilih',
+                  onPressed: () => unawaited(_confirmDeleteSelected(context)),
+                ),
+              ],
+              if (selectedSection == CatalogSection.ingredients) ...[
+                const SizedBox(width: SrSpacing.space8),
+                SizedBox(
+                  width: _CatalogLayout.addButtonWidth,
+                  child: SrButton(
+                    label: 'Tambah',
+                    leadingIcon: const SrIcon(
+                      Icons.add_rounded,
+                      size: SrIconSize.small,
+                    ),
+                    variant: SrButtonVariant.primary,
+                    size: SrComponentSize.small,
+                    semanticLabel: 'Tambah bahan baku',
+                    onPressed: () => showAddCatalogIngredientDialog(
+                      context: context,
+                      cubit: cubit,
+                      searchController: searchController,
+                      imagePicker: catalogIngredientImagePicker,
+                    ),
                   ),
                 ),
               ],
@@ -255,14 +399,26 @@ class _CatalogItemsPanel extends StatelessWidget {
                 showRecommendedFilter: false,
                 searchHint: 'Cari nama, SKU, atau barcode',
                 itemLabel: 'menu',
+                onProductEdit: (product) =>
+                    unawaited(_editProduct(context, product)),
               ),
             )
           else if (selectedSection == CatalogSection.ingredients)
             Expanded(
               child: _IngredientCatalog(
-                ingredients: cubit.filteredCatalogIngredients,
+                ingredients: state.catalogIngredients,
+                selectedIngredientNames: _selectedIngredientNames,
+                selectionMode: _selectedIngredientNames.isNotEmpty,
                 searchController: searchController,
                 onQueryChanged: cubit.updateQuery,
+                onToggleSelection: _toggleIngredientSelection,
+                onManageStock: (ingredient) => showCatalogIngredientStockDialog(
+                  context: context,
+                  cubit: cubit,
+                  ingredient: ingredient,
+                ),
+                onDeleteIngredient: (ingredient) =>
+                    unawaited(_confirmDeleteIngredient(context, ingredient)),
                 onEditIngredient: (ingredient) =>
                     showEditCatalogIngredientDialog(
                       context: context,
@@ -313,14 +469,24 @@ class _CatalogItemsPanel extends StatelessWidget {
 class _IngredientCatalog extends StatelessWidget {
   const _IngredientCatalog({
     required this.ingredients,
+    required this.selectedIngredientNames,
+    required this.selectionMode,
     required this.searchController,
     required this.onQueryChanged,
+    required this.onToggleSelection,
+    required this.onManageStock,
+    required this.onDeleteIngredient,
     required this.onEditIngredient,
   });
 
   final List<CatalogIngredient> ingredients;
+  final Set<String> selectedIngredientNames;
+  final bool selectionMode;
   final TextEditingController searchController;
   final ValueChanged<String> onQueryChanged;
+  final ValueChanged<String> onToggleSelection;
+  final ValueChanged<CatalogIngredient> onManageStock;
+  final ValueChanged<CatalogIngredient> onDeleteIngredient;
   final ValueChanged<CatalogIngredient> onEditIngredient;
 
   @override
@@ -399,10 +565,17 @@ class _IngredientCatalog extends StatelessWidget {
                               key: ValueKey(
                                 'ingredient-${_ingredientKey(ingredient.name)}',
                               ),
-                              name: ingredient.name,
-                              imageBytes: ingredient.imageBytes,
+                              ingredient: ingredient,
                               mediaHeight: cardHeight,
                               popupWidth: popupWidth,
+                              selected: selectedIngredientNames.contains(
+                                ingredient.name.trim().toLowerCase(),
+                              ),
+                              selectionMode: selectionMode,
+                              onToggleSelection: () =>
+                                  onToggleSelection(ingredient.name),
+                              onManageStock: () => onManageStock(ingredient),
+                              onDelete: () => onDeleteIngredient(ingredient),
                               onEdit: () => onEditIngredient(ingredient),
                             );
                           },
@@ -419,18 +592,26 @@ class _IngredientCatalog extends StatelessWidget {
 
 class _IngredientCard extends StatefulWidget {
   const _IngredientCard({
-    required this.name,
-    required this.imageBytes,
+    required this.ingredient,
     required this.mediaHeight,
     required this.popupWidth,
+    required this.selected,
+    required this.selectionMode,
+    required this.onToggleSelection,
+    required this.onManageStock,
+    required this.onDelete,
     required this.onEdit,
     super.key,
   });
 
-  final String name;
-  final List<int>? imageBytes;
+  final CatalogIngredient ingredient;
   final double mediaHeight;
   final double popupWidth;
+  final bool selected;
+  final bool selectionMode;
+  final VoidCallback onToggleSelection;
+  final VoidCallback onManageStock;
+  final VoidCallback onDelete;
   final VoidCallback onEdit;
 
   @override
@@ -472,8 +653,15 @@ class _IngredientCardState extends State<_IngredientCard> {
               child: SizedBox(
                 key: const ValueKey('ingredient-action-popup'),
                 width: widget.popupWidth,
-                child: _IngredientActionPopup(
-                  onDismiss: _hidePopup,
+                child: CatalogActionPopup(
+                  onDelete: () {
+                    _hidePopup();
+                    widget.onDelete();
+                  },
+                  onManageStock: () {
+                    _hidePopup();
+                    widget.onManageStock();
+                  },
                   onEdit: () {
                     _hidePopup();
                     widget.onEdit();
@@ -487,12 +675,24 @@ class _IngredientCardState extends State<_IngredientCard> {
           link: _layerLink,
           child: Builder(
             builder: (context) {
+              final ingredient = widget.ingredient;
+              final (stockStatusLabel, stockStatusTone) = switch (ingredient) {
+                CatalogIngredient(currentStock: <= 0) => (
+                  'Stok Habis',
+                  SrTagTone.error,
+                ),
+                CatalogIngredient(isStockLow: true) => (
+                  'Stok Menipis',
+                  SrTagTone.warning,
+                ),
+                _ => ('Stok Aman', SrTagTone.success),
+              };
               final colors = Theme.of(context).colorScheme;
               final thumbnailColors = _ingredientThumbnailColors(
                 colors,
-                widget.name,
+                ingredient.name,
               );
-              final imageBytes = widget.imageBytes;
+              final imageBytes = ingredient.imageBytes;
               return SrCard(
                 title: '',
                 layout: SrCardLayout.vertical,
@@ -504,14 +704,14 @@ class _IngredientCardState extends State<_IngredientCard> {
                       child: imageBytes == null
                           ? ColoredBox(
                               key: ValueKey(
-                                'ingredient-thumbnail-${_ingredientKey(widget.name)}',
+                                'ingredient-thumbnail-${_ingredientKey(ingredient.name)}',
                               ),
                               color: thumbnailColors.background,
                             )
                           : Image.memory(
                               Uint8List.fromList(imageBytes),
                               key: ValueKey(
-                                'ingredient-thumbnail-${_ingredientKey(widget.name)}',
+                                'ingredient-thumbnail-${_ingredientKey(ingredient.name)}',
                               ),
                               fit: BoxFit.cover,
                               errorBuilder: (_, _, _) =>
@@ -536,7 +736,7 @@ class _IngredientCardState extends State<_IngredientCard> {
                     if (imageBytes == null)
                       Center(
                         child: Text(
-                          _ingredientInitials(widget.name),
+                          _ingredientInitials(ingredient.name),
                           maxLines: 1,
                           style: SrTypography.heading1.copyWith(
                             color: thumbnailColors.foreground,
@@ -544,11 +744,25 @@ class _IngredientCardState extends State<_IngredientCard> {
                         ),
                       ),
                     Positioned(
+                      top: SrSpacing.space8,
+                      left: SrSpacing.space8,
+                      right: SrSpacing.space48,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: SrTag(
+                          label: stockStatusLabel,
+                          tone: stockStatusTone,
+                          size: SrTagSize.small,
+                          semanticLabel: 'Status stok: $stockStatusLabel',
+                        ),
+                      ),
+                    ),
+                    Positioned(
                       left: SrSpacing.space12,
                       right: SrSpacing.space12,
                       bottom: SrSpacing.space12,
                       child: Text(
-                        widget.name,
+                        ingredient.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: SrTypography.heading4.copyWith(
@@ -560,65 +774,23 @@ class _IngredientCardState extends State<_IngredientCard> {
                 ),
                 mediaHeight: widget.mediaHeight,
                 contentPadding: EdgeInsets.zero,
-                onTap: _togglePopup,
-                semanticLabel: 'Tampilkan aksi untuk ${widget.name}',
+                selected: widget.selected,
+                onTap: widget.selectionMode
+                    ? widget.onToggleSelection
+                    : _togglePopup,
+                onLongPress: () {
+                  _hidePopup();
+                  widget.onToggleSelection();
+                },
+                semanticLabel: widget.selectionMode
+                    ? '${ingredient.name}, stok $stockStatusLabel, '
+                          '${widget.selected ? 'dipilih' : 'tidak dipilih'}'
+                    : 'Tampilkan aksi untuk ${ingredient.name}, '
+                          'stok $stockStatusLabel',
               );
             },
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _IngredientActionPopup extends StatelessWidget {
-  const _IngredientActionPopup({required this.onDismiss, required this.onEdit});
-
-  final VoidCallback onDismiss;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return Material(
-      key: const ValueKey('ingredient-action-popup-surface'),
-      color: colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(SrRadii.medium),
-        side: BorderSide(color: colors.outlineVariant, width: SrBorders.thin),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SrListItem(
-            title: 'Kelola stok',
-            leading: const SrIcon(Icons.inventory_2_outlined),
-            size: SrComponentSize.small,
-            semanticLabel: 'Kelola stok: masuk, keluar, lihat riwayat',
-            onTap: onDismiss,
-          ),
-          const SrDivider(),
-          SrListItem(
-            title: 'Edit Bahan',
-            leading: const SrIcon(Icons.edit_outlined),
-            size: SrComponentSize.small,
-            onTap: onEdit,
-          ),
-          const SrDivider(),
-          Theme(
-            data: Theme.of(
-              context,
-            ).copyWith(colorScheme: colors.copyWith(onSurface: colors.error)),
-            child: SrListItem(
-              title: 'Hapus Bahan',
-              leading: const SrIcon(Icons.delete_outline_rounded),
-              size: SrComponentSize.small,
-              onTap: onDismiss,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -679,6 +851,8 @@ abstract final class _CatalogLayout {
   static const double navigationMinWidth = 224;
   static const double sectionChevronBreakpoint = 280;
   static const double compactBreakpoint = 900;
+  // assumption: keeps matching add actions aligned across catalog sections.
+  static const double addButtonWidth = SrSizing.size96 + SrSpacing.space16;
 }
 
 enum CatalogNavigationGroup {

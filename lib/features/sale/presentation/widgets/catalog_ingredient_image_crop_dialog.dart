@@ -5,7 +5,7 @@ import 'package:crop_your_image/crop_your_image.dart';
 import 'package:flutter/material.dart';
 import 'package:sr_pos/core/design_system/design_system.dart';
 
-// assumption: ingredient photos use a square crop to match catalog thumbnails.
+// assumption: catalog photos use a square crop to match catalog thumbnails.
 const double _ingredientImageCropAspectRatio = 1;
 const double _ingredientImageCropViewportMax = SrSizing.size80 * 4;
 const double _ingredientImageCropDialogMax = SrSizing.size80 * 6;
@@ -13,24 +13,25 @@ const double _ingredientImageCropDialogMax = SrSizing.size80 * 6;
 Future<Uint8List?> showCatalogIngredientImageCropDialog({
   required BuildContext context,
   required Uint8List imageBytes,
+  String itemLabel = 'bahan baku',
 }) {
   final editorKey = GlobalKey<_CatalogIngredientCropEditorState>();
 
   return showSrDialog<Uint8List>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Tutup penyesuaian foto bahan baku',
+    barrierLabel: 'Tutup penyesuaian foto $itemLabel',
     dialog: SrDialog(
       title: 'Sesuaikan foto',
-      semanticLabel: 'Sesuaikan foto bahan baku',
+      semanticLabel: 'Sesuaikan foto $itemLabel',
       compact: true,
       maxWidth: _ingredientImageCropDialogMax,
-      onClose: () => Navigator.of(context, rootNavigator: true).pop(),
+      onClose: () => closeSrDialog<void>(context),
       actions: [
         SrDialogAction(
           label: 'Batal',
           variant: SrButtonVariant.secondary,
-          onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+          onPressed: () => closeSrDialog<void>(context),
         ),
         SrDialogAction(
           label: 'Gunakan foto',
@@ -86,7 +87,7 @@ class _CatalogIngredientCropEditorState
 
     switch (result) {
       case CropSuccess(:final croppedImage):
-        Navigator.of(context, rootNavigator: true).pop(croppedImage);
+        closeSrDialog<Uint8List>(context, croppedImage);
       case CropFailure():
         setState(() => _isCropping = false);
         showSrToast(

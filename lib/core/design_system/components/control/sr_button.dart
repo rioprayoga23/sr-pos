@@ -7,7 +7,14 @@ import 'package:sr_pos/core/design_system/foundations/sr_sizing.dart';
 import 'package:sr_pos/core/design_system/foundations/sr_spacing.dart';
 import 'package:sr_pos/core/design_system/foundations/sr_typography.dart';
 
-enum SrButtonVariant { primary, secondary, tertiary, destructive }
+enum SrButtonVariant {
+  primary,
+  secondary,
+  secondaryFilled,
+  tertiary,
+  destructive,
+  destructiveFilled,
+}
 
 class SrButton extends StatelessWidget {
   const SrButton({
@@ -48,7 +55,9 @@ class SrButton extends StatelessWidget {
     final foregroundColor = switch (variant) {
       SrButtonVariant.primary => colors.onPrimary,
       SrButtonVariant.secondary || SrButtonVariant.tertiary => colors.primary,
+      SrButtonVariant.secondaryFilled => colors.onSecondaryContainer,
       SrButtonVariant.destructive => colors.error,
+      SrButtonVariant.destructiveFilled => colors.onError,
     };
 
     final child = isLoading
@@ -89,13 +98,22 @@ class SrButton extends StatelessWidget {
     final effectiveCallback = enabled ? onPressed : null;
 
     final button = switch (variant) {
-      SrButtonVariant.primary => FilledButton(
+      SrButtonVariant.primary ||
+      SrButtonVariant.secondaryFilled ||
+      SrButtonVariant.destructiveFilled => FilledButton(
         onPressed: effectiveCallback,
         focusNode: focusNode,
         autofocus: autofocus,
         style: FilledButton.styleFrom(
-          backgroundColor: colors.primary,
-          foregroundColor: colors.onPrimary,
+          backgroundColor: switch (variant) {
+            SrButtonVariant.primary => colors.primary,
+            SrButtonVariant.secondaryFilled => colors.secondaryContainer,
+            SrButtonVariant.destructiveFilled => colors.error,
+            SrButtonVariant.secondary ||
+            SrButtonVariant.tertiary ||
+            SrButtonVariant.destructive => colors.primary,
+          },
+          foregroundColor: foregroundColor,
           disabledBackgroundColor: colors.surfaceContainerHighest,
           disabledForegroundColor: theme.disabledColor,
           minimumSize: minimumSize,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sr_pos/core/design_system/foundations/sr_spacing.dart';
+import 'package:sr_pos/core/design_system/foundations/sr_typography.dart';
 
 /// A controlled on/off toggle with an optional label.
 class SrToggle extends StatelessWidget {
@@ -53,7 +54,7 @@ class SrToggle extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  style: SrTypography.actionMedium.copyWith(
                     color: enabled ? colors.onSurface : theme.disabledColor,
                   ),
                 ),

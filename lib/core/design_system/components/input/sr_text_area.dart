@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sr_pos/core/design_system/components/input/sr_input_decoration.dart';
+import 'package:sr_pos/core/design_system/components/shared/sr_component_metrics.dart';
 import 'package:sr_pos/core/design_system/components/shared/sr_component_text_styles.dart';
 import 'package:sr_pos/core/design_system/components/sr_component_size.dart';
+import 'package:sr_pos/core/design_system/foundations/sr_spacing.dart';
 
 /// A multiline text field styled with the SR-POS input tokens.
 class SrTextArea extends StatelessWidget {
@@ -11,6 +13,7 @@ class SrTextArea extends StatelessWidget {
     this.initialValue,
     this.focusNode,
     this.labelText,
+    this.isRequired = false,
     this.hintText,
     this.helperText,
     this.errorText,
@@ -52,6 +55,9 @@ class SrTextArea extends StatelessWidget {
   final String? initialValue;
   final FocusNode? focusNode;
   final String? labelText;
+
+  /// Shows a semantic asterisk after [labelText] and exposes the field as required.
+  final bool isRequired;
   final String? hintText;
   final String? helperText;
   final String? errorText;
@@ -82,22 +88,37 @@ class SrTextArea extends StatelessWidget {
       context,
       enabled: enabled,
     );
+    final contentPadding = size == SrComponentSize.small
+        ? const EdgeInsets.fromLTRB(
+            SrComponentMetrics.smallInputHorizontalPadding,
+            SrSpacing.space16,
+            SrComponentMetrics.smallInputHorizontalPadding,
+            SrSpacing.space8,
+          )
+        : const EdgeInsets.fromLTRB(
+            SrSpacing.space16,
+            SrSpacing.space20,
+            SrSpacing.space16,
+            SrSpacing.space12,
+          );
     final field = TextFormField(
       controller: controller,
       initialValue: initialValue,
       focusNode: focusNode,
+      textAlignVertical: TextAlignVertical.top,
       style: valueStyle,
       decoration: srInputDecoration(
         context,
         valueStyle: valueStyle,
         labelText: labelText,
+        isRequired: isRequired,
         hintText: hintText,
         helperText: helperText,
         errorText: errorText,
         size: size,
         prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,
-      ).copyWith(alignLabelWithHint: true),
+      ).copyWith(alignLabelWithHint: true, contentPadding: contentPadding),
       errorBuilder: errorText == null
           ? (context, message) =>
                 srInputErrorWidget(context, message, size: size)
@@ -120,8 +141,12 @@ class SrTextArea extends StatelessWidget {
       validator: validator,
     );
 
-    if (semanticLabel == null) return field;
+    if (semanticLabel == null && !isRequired) return field;
 
-    return Semantics(label: semanticLabel, child: field);
+    return Semantics(
+      label: semanticLabel ?? labelText,
+      hint: isRequired ? 'Wajib diisi' : null,
+      child: field,
+    );
   }
 }

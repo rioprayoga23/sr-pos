@@ -14,6 +14,7 @@ class SaleProductCatalog extends StatelessWidget {
     required this.onRecommendedChanged,
     required this.onRetry,
     this.onProductSelected,
+    this.onProductEdit,
     this.showRecommendedFilter = true,
     this.searchHint = 'Cari menu',
     this.itemLabel = 'menu',
@@ -27,6 +28,7 @@ class SaleProductCatalog extends StatelessWidget {
   final ValueChanged<bool> onRecommendedChanged;
   final Future<void> Function() onRetry;
   final ValueChanged<SaleProductViewData>? onProductSelected;
+  final ValueChanged<SaleProductViewData>? onProductEdit;
   final bool showRecommendedFilter;
   final String searchHint;
   final String itemLabel;
@@ -113,6 +115,7 @@ class SaleProductCatalog extends StatelessWidget {
             state: state,
             itemLabel: itemLabel,
             onProductSelected: onProductSelected,
+            onProductEdit: onProductEdit,
             onRetry: onRetry,
           ),
         ),
@@ -150,12 +153,14 @@ class _SaleProductGrid extends StatelessWidget {
     required this.state,
     required this.itemLabel,
     required this.onProductSelected,
+    required this.onProductEdit,
     required this.onRetry,
   });
 
   final SaleUiState state;
   final String itemLabel;
   final ValueChanged<SaleProductViewData>? onProductSelected;
+  final ValueChanged<SaleProductViewData>? onProductEdit;
   final Future<void> Function() onRetry;
 
   @override
@@ -218,6 +223,16 @@ class _SaleProductGrid extends StatelessWidget {
             final product = state.products[index];
             final colors = Theme.of(context).colorScheme;
             final quantity = state.quantityOf(product.id);
+            final isOrderingSurface = onProductSelected != null;
+            final isAtStockLimit =
+                isOrderingSurface && quantity >= product.availableServingCount;
+            final onCardTap = isOrderingSurface
+                ? isAtStockLimit
+                      ? null
+                      : () => onProductSelected!(product)
+                : onProductEdit == null
+                ? null
+                : () => onProductEdit!(product);
             final productCard = SrCard(
               key: ValueKey(product.id),
               title: '',
@@ -247,16 +262,35 @@ class _SaleProductGrid extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (product.isPopular)
-                    Positioned(
-                      top: SrSpacing.space8,
-                      left: SrSpacing.space8,
-                      child: const SrTag(
-                        label: 'Rekomendasi',
-                        tone: SrTagTone.primary,
-                        size: SrTagSize.small,
-                      ),
+                  Positioned(
+                    top: SrSpacing.space8,
+                    left: SrSpacing.space8,
+                    right: onProductSelected != null && quantity > 0
+                        ? SrSpacing.space48
+                        : SrSpacing.space8,
+                    child: Wrap(
+                      spacing: SrSpacing.space4,
+                      runSpacing: SrSpacing.space4,
+                      children: [
+                        if (product.isPopular)
+                          const SrTag(
+                            label: 'Rekomendasi',
+                            tone: SrTagTone.primary,
+                            size: SrTagSize.small,
+                          ),
+                        SrTag(
+                          label: 'Stok ${product.availableServingCount}',
+                          size: SrTagSize.small,
+                          tone: product.availableServingCount == 0
+                              ? SrTagTone.error
+                              : SrTagTone.primary,
+                          semanticLabel:
+                              'Stok bahan cukup untuk '
+                              '${product.availableServingCount} porsi',
+                        ),
+                      ],
                     ),
+                  ),
                   Positioned(
                     left: SrSpacing.space12,
                     right: SrSpacing.space12,
@@ -289,21 +323,32 @@ class _SaleProductGrid extends StatelessWidget {
               ),
               mediaHeight: productCardHeight,
               contentPadding: EdgeInsets.zero,
-              semanticLabel: onProductSelected == null
-                  ? '${product.name}, ${product.priceLabel}'
-                  : 'Tambah ${product.name}, ${product.priceLabel}',
-              onTap: onProductSelected == null
+              enabled: !isAtStockLimit,
+              mouseCursor: isAtStockLimit
+                  ? SystemMouseCursors.forbidden
+                  : onCardTap == null
                   ? null
-                  : () => onProductSelected!(product),
+                  : SystemMouseCursors.click,
+              semanticLabel: !isOrderingSurface
+                  ? '${onProductEdit == null ? product.name : 'Edit ${product.name}'}, ${product.priceLabel}, '
+                        'stok ${product.availableServingCount} porsi'
+                  : isAtStockLimit
+                  ? '${product.name}, ${product.priceLabel}, '
+                        'batas stok ${product.availableServingCount} porsi '
+                        'sudah tercapai'
+                  : 'Tambah ${product.name}, ${product.priceLabel}, '
+                        'stok ${product.availableServingCount} porsi',
+              onTap: onCardTap,
             );
-            if (onProductSelected == null || quantity == 0) return productCard;
-
-            return SrBadge.count(
-              count: quantity,
-              offset: const Offset(-SrSpacing.space8, SrSpacing.space8),
-              semanticLabel: 'Jumlah di keranjang: $quantity',
-              child: productCard,
-            );
+            final productWithBadge = onProductSelected == null || quantity == 0
+                ? productCard
+                : SrBadge.count(
+                    count: quantity,
+                    offset: const Offset(-SrSpacing.space8, SrSpacing.space8),
+                    semanticLabel: 'Jumlah di keranjang: $quantity',
+                    child: productCard,
+                  );
+            return productWithBadge;
           },
         );
       },

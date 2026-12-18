@@ -1,10 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:sr_pos/core/design_system/design_system.dart';
 import 'package:sr_pos/features/sale/domain/models/catalog_ingredient.dart';
 import 'package:sr_pos/features/sale/domain/services/catalog_ingredient_image_picker.dart';
 import 'package:sr_pos/features/sale/presentation/view_models/sale_cubit.dart';
 import 'package:sr_pos/features/sale/presentation/widgets/catalog_ingredient_image_crop_dialog.dart';
+import 'package:sr_pos/features/sale/presentation/widgets/sale_form_column.dart';
 
 const _otherUnit = 'Lainnya';
 const _ingredientUnitItems = <SrDropdownItem<String>>[
@@ -37,12 +39,14 @@ Future<void> showEditCatalogIngredientDialog({
   required TextEditingController searchController,
   required CatalogIngredientImagePicker? imagePicker,
   required CatalogIngredient ingredient,
+  ValueChanged<CatalogIngredient>? onSaved,
 }) => _showCatalogIngredientDialog(
   context: context,
   cubit: cubit,
   searchController: searchController,
   imagePicker: imagePicker,
   initialIngredient: ingredient,
+  onSaved: onSaved,
 );
 
 Future<void> _showCatalogIngredientDialog({
@@ -51,9 +55,11 @@ Future<void> _showCatalogIngredientDialog({
   required TextEditingController searchController,
   required CatalogIngredientImagePicker? imagePicker,
   CatalogIngredient? initialIngredient,
+  ValueChanged<CatalogIngredient>? onSaved,
 }) async {
   final isEditing = initialIngredient != null;
   final formKey = GlobalKey<_CatalogIngredientFormState>();
+  CatalogIngredient? savedIngredient;
   final didSaveIngredient = await showSrDialog<bool>(
     context: context,
     barrierDismissible: true,
@@ -67,13 +73,8 @@ Future<void> _showCatalogIngredientDialog({
           : 'Form tambah bahan baku',
       compact: true,
       maxWidth: _addIngredientDialogMaxWidth,
-      onClose: () => Navigator.of(context, rootNavigator: true).pop(),
+      onClose: () => closeSrDialog<void>(context),
       actions: [
-        SrDialogAction(
-          label: 'Batal',
-          variant: SrButtonVariant.secondary,
-          onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
-        ),
         SrDialogAction(
           label: 'Simpan',
           onPressed: () {
@@ -89,7 +90,8 @@ Future<void> _showCatalogIngredientDialog({
             if (!didSave) {
               return;
             }
-            Navigator.of(context, rootNavigator: true).pop(true);
+            savedIngredient = ingredient;
+            closeSrDialog<bool>(context, true);
           },
         ),
       ],
@@ -105,6 +107,10 @@ Future<void> _showCatalogIngredientDialog({
   );
 
   if (didSaveIngredient != true || !context.mounted) return;
+
+  if (savedIngredient case final ingredient?) {
+    onSaved?.call(ingredient);
+  }
 
   searchController.clear();
   cubit.updateQuery('');
@@ -161,7 +167,9 @@ class _CatalogIngredientFormState extends State<_CatalogIngredientForm> {
     if (ingredient == null) return;
 
     _nameController.text = ingredient.name;
-    _stockAlertController.text = _formatStockAlert(ingredient.stockAlert);
+    _stockAlertController.text = SrThousandsSeparatorInputFormatter.formatValue(
+      ingredient.stockAlert,
+    );
     if (ingredient.imageBytes case final imageBytes?) {
       _imageBytes = Uint8List.fromList(imageBytes);
     }
@@ -204,8 +212,8 @@ class _CatalogIngredientFormState extends State<_CatalogIngredientForm> {
     final unit = selectedUnit == _otherUnit
         ? _otherUnitController.text.trim()
         : selectedUnit;
-    final stockAlert = double.tryParse(
-      _stockAlertController.text.trim().replaceAll(',', '.'),
+    final stockAlert = SrThousandsSeparatorInputFormatter.parseDecimal(
+      _stockAlertController.text,
     );
     if (stockAlert == null || !stockAlert.isFinite) return null;
 
@@ -266,11 +274,9 @@ class _CatalogIngredientFormState extends State<_CatalogIngredientForm> {
   Widget build(BuildContext context) {
     return Form(
       key: _formKey,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: SaleFormColumn(
+        includeLeadingGap: true,
         children: [
-          const SizedBox(height: SrSpacing.space12),
           ClipRRect(
             borderRadius: BorderRadius.circular(SrRadii.medium),
             child: Stack(
@@ -314,11 +320,11 @@ class _CatalogIngredientFormState extends State<_CatalogIngredientForm> {
               ],
             ),
           ),
-          const SizedBox(height: SrSpacing.space12),
           SrTextField(
             key: const ValueKey('catalog-ingredient-name'),
             controller: _nameController,
             labelText: 'Nama',
+            isRequired: true,
             hintText: 'Contoh: Air galon',
             semanticLabel: 'Nama bahan baku',
             size: SrComponentSize.small,
@@ -336,12 +342,12 @@ class _CatalogIngredientFormState extends State<_CatalogIngredientForm> {
               return null;
             },
           ),
-          const SizedBox(height: SrSpacing.space12),
           SrDropdown<String>(
             key: const ValueKey('catalog-ingredient-unit'),
             items: _ingredientUnitItems,
             value: _selectedUnit,
             labelText: 'Unit',
+            isRequired: true,
             hintText: 'Pilih unit',
             errorText: _unitErrorText,
             semanticLabel: 'Unit bahan baku',
@@ -355,11 +361,11 @@ class _CatalogIngredientFormState extends State<_CatalogIngredientForm> {
             },
           ),
           if (_selectedUnit == _otherUnit) ...[
-            const SizedBox(height: SrSpacing.space12),
             SrTextField(
               key: const ValueKey('catalog-ingredient-other-unit'),
               controller: _otherUnitController,
               labelText: 'Unit lainnya',
+              isRequired: true,
               hintText: 'Masukkan nama unit',
               semanticLabel: 'Unit lainnya',
               size: SrComponentSize.small,
@@ -370,7 +376,6 @@ class _CatalogIngredientFormState extends State<_CatalogIngredientForm> {
                   : 'Nama unit wajib diisi.',
             ),
           ],
-          const SizedBox(height: SrSpacing.space12),
           SrTextField(
             key: const ValueKey('catalog-ingredient-stock-alert'),
             controller: _stockAlertController,
@@ -380,19 +385,17 @@ class _CatalogIngredientFormState extends State<_CatalogIngredientForm> {
                         _otherUnitController.text.trim().isEmpty)
                 ? 'Stok alert'
                 : 'Stok alert ($_displayUnit)',
+            isRequired: true,
             hintText: 'Masukkan jumlah minimum',
             helperText: 'Peringatan muncul saat stok mencapai batas ini.',
             semanticLabel: 'Batas peringatan stok menipis dalam $_displayUnit',
             size: SrComponentSize.small,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textInputAction: TextInputAction.done,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]')),
-            ],
+            inputFormatters: const [SrThousandsSeparatorInputFormatter()],
             validator: (value) {
-              final stockAlert = double.tryParse(
-                (value?.trim() ?? '').replaceAll(',', '.'),
-              );
+              final stockAlert =
+                  SrThousandsSeparatorInputFormatter.parseDecimal(value ?? '');
               return stockAlert == null ||
                       !stockAlert.isFinite ||
                       stockAlert < 0
@@ -405,7 +408,3 @@ class _CatalogIngredientFormState extends State<_CatalogIngredientForm> {
     );
   }
 }
-
-String _formatStockAlert(double value) => value == value.truncateToDouble()
-    ? value.toInt().toString()
-    : value.toString();

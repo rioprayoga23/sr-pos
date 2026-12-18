@@ -36,7 +36,7 @@ abstract final class SrColors {
   static const Color warning500 = Color(0xFFFFB37C);
   static const Color warning100 = Color(0xFFFFF4E4);
 
-  static const Color error700 = Color(0xFFED3241);
+  static const Color error700 = Color.fromARGB(255, 235, 67, 81);
   static const Color error500 = Color(0xFFFF616D);
   static const Color error100 = Color(0xFFFFE2E5);
 }

@@ -124,6 +124,7 @@ class _SaleOrderListState extends State<SaleOrderList> {
                           ),
                         ),
                   minimumQuantity: 1,
+                  maximumQuantity: line.availableServingCount,
                   onQuantityChanged: widget.onQuantityChanged == null
                       ? null
                       : (quantity) =>

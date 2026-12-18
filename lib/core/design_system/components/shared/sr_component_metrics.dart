@@ -11,7 +11,7 @@ import 'package:sr_pos/core/design_system/foundations/sr_spacing.dart';
 /// accumulating unrelated magic numbers while still using the shared 4-point
 /// foundation wherever possible.
 abstract final class SrComponentMetrics {
-  // assumption: compact density follows the Sale tablet reference while
+  // assumption: small component density follows the Sale reference while
   // retaining the shared 48 px minimum touch target.
   static const double smallInputHorizontalPadding = SrSpacing.space12;
   static const double smallInputVerticalPadding = SrSpacing.space8;
@@ -20,6 +20,7 @@ abstract final class SrComponentMetrics {
   static const double smallListItemHorizontalPadding = SrSpacing.space12;
   static const double smallListItemVerticalPadding = SrSpacing.space4;
   static const double smallListItemMinHeight = SrSizing.minimumTouchTarget;
+  static const double compactListItemMinHeight = SrSizing.size44;
   static const double smallListItemLeadingSize = SrSizing.size32;
   // assumption: compact cart media nearly fills the row while leaving a
   // small bottom inset for alignment with the quantity controls.
@@ -28,9 +29,18 @@ abstract final class SrComponentMetrics {
   static const double smallCartTopPadding = SrSpacing.space4;
   // assumption: keeps tablet and desktop dialogs readable without stretching.
   static const double dialogMaxWidth = SrSizing.size80 * 8;
+  // assumption: destructive confirmations stay compact on wide layouts while
+  // allowing their message and side-by-side actions to wrap naturally.
+  static const double confirmationDialogMaxWidth = SrSizing.size80 * 5;
+  // assumption: contextual help stays compact while remaining readable on
+  // narrow screens and in dialog title rows.
+  static const double compactTooltipMaxWidth = SrSizing.size80 * 3;
 
   static const double borderWidth = SrBorders.thin;
   static const double progressTrackHeight = SrSizing.size8;
+  // assumption: disabled components follow the shared Material disabled
+  // emphasis while preserving their content and status labels.
+  static const double disabledContentOpacity = 0.38;
   static const double paginationDotSize = SrSizing.size8;
   static const double paginationActiveDotWidth = SrSizing.size24;
   static const double avatarSize = SrSizing.size32 + SrSizing.size8;

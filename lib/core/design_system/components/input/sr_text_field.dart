@@ -11,6 +11,7 @@ class SrTextField extends StatelessWidget {
     this.initialValue,
     this.focusNode,
     this.labelText,
+    this.isRequired = false,
     this.hintText,
     this.helperText,
     this.errorText,
@@ -52,6 +53,9 @@ class SrTextField extends StatelessWidget {
   final String? initialValue;
   final FocusNode? focusNode;
   final String? labelText;
+
+  /// Shows a semantic asterisk after [labelText] and exposes the field as required.
+  final bool isRequired;
   final String? hintText;
   final String? helperText;
   final String? errorText;
@@ -93,6 +97,7 @@ class SrTextField extends StatelessWidget {
         context,
         valueStyle: valueStyle,
         labelText: labelText,
+        isRequired: isRequired,
         hintText: hintText,
         helperText: helperText,
         errorText: errorText,
@@ -125,8 +130,12 @@ class SrTextField extends StatelessWidget {
       validator: validator,
     );
 
-    if (semanticLabel == null) return field;
+    if (semanticLabel == null && !isRequired) return field;
 
-    return Semantics(label: semanticLabel, child: field);
+    return Semantics(
+      label: semanticLabel ?? labelText,
+      hint: isRequired ? 'Wajib diisi' : null,
+      child: field,
+    );
   }
 }

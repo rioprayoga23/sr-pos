@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:sr_pos/core/design_system/components/shared/sr_component_metrics.dart';
+import 'package:sr_pos/core/design_system/foundations/sr_borders.dart';
 import 'package:sr_pos/core/design_system/foundations/sr_radii.dart';
 import 'package:sr_pos/core/design_system/foundations/sr_sizing.dart';
 import 'package:sr_pos/core/design_system/foundations/sr_spacing.dart';
@@ -8,7 +9,9 @@ import 'package:sr_pos/core/design_system/foundations/sr_typography.dart';
 
 enum SrCardLayout { vertical, horizontal }
 
-enum SrCardVisualKind { none, media, icon, avatar }
+enum SrCardVisualKind { none, media, icon, iconOnly, avatar }
+
+enum SrCardContentAlignment { start, center }
 
 /// Reusable content card matching the vertical and horizontal Figma families.
 ///
@@ -19,6 +22,7 @@ class SrCard extends StatelessWidget {
   const SrCard({
     required this.title,
     this.layout = SrCardLayout.vertical,
+    this.contentAlignment = SrCardContentAlignment.start,
     this.visualKind = SrCardVisualKind.none,
     this.visual,
     this.subtitle,
@@ -28,7 +32,11 @@ class SrCard extends StatelessWidget {
     this.action,
     this.trailing,
     this.showChevron = false,
+    this.selected = false,
+    this.enabled = true,
     this.onTap,
+    this.onLongPress,
+    this.mouseCursor,
     this.semanticLabel,
     this.titleStyle,
     this.subtitleStyle,
@@ -41,6 +49,7 @@ class SrCard extends StatelessWidget {
        assert(horizontalMediaWidth > 0);
 
   final SrCardLayout layout;
+  final SrCardContentAlignment contentAlignment;
   final SrCardVisualKind visualKind;
   final Widget? visual;
   final String title;
@@ -51,7 +60,11 @@ class SrCard extends StatelessWidget {
   final Widget? action;
   final Widget? trailing;
   final bool showChevron;
+  final bool selected;
+  final bool enabled;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final MouseCursor? mouseCursor;
   final String? semanticLabel;
   final TextStyle? titleStyle;
   final TextStyle? subtitleStyle;
@@ -69,35 +82,69 @@ class SrCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: borderRadius,
         side: BorderSide(
-          color: scheme.outlineVariant,
-          width: SrComponentMetrics.borderWidth,
+          color: selected ? scheme.primary : scheme.outlineVariant,
+          width: selected ? SrBorders.focus : SrComponentMetrics.borderWidth,
         ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
-        child: layout == SrCardLayout.vertical
-            ? _VerticalCardLayout(
-                visualKind: visualKind,
-                visual: visual,
-                mediaHeight: mediaHeight,
-                contentPadding: contentPadding,
-                copy: _copy,
-              )
-            : _HorizontalCardLayout(
-                visualKind: visualKind,
-                visual: visual,
-                mediaWidth: horizontalMediaWidth,
-                contentPadding: contentPadding,
-                copy: _copy,
-              ),
+        onTap: enabled ? onTap : null,
+        onLongPress: enabled ? onLongPress : null,
+        mouseCursor: enabled ? mouseCursor : SystemMouseCursors.forbidden,
+        child: Opacity(
+          opacity: enabled ? 1 : SrComponentMetrics.disabledContentOpacity,
+          child: Stack(
+            fit: StackFit.passthrough,
+            children: [
+              layout == SrCardLayout.vertical
+                  ? _VerticalCardLayout(
+                      visualKind: visualKind,
+                      visual: visual,
+                      mediaHeight: mediaHeight,
+                      contentPadding: contentPadding,
+                      copy: _copy,
+                    )
+                  : _HorizontalCardLayout(
+                      visualKind: visualKind,
+                      visual: visual,
+                      mediaWidth: horizontalMediaWidth,
+                      contentPadding: contentPadding,
+                      copy: _copy,
+                    ),
+              if (selected)
+                PositionedDirectional(
+                  top: SrSpacing.space8,
+                  end: SrSpacing.space8,
+                  child: Semantics(
+                    label: 'Dipilih',
+                    child: ExcludeSemantics(
+                      child: Material(
+                        color: scheme.primary,
+                        shape: const CircleBorder(),
+                        child: SizedBox.square(
+                          dimension: SrSizing.size24,
+                          child: Icon(
+                            Icons.check_rounded,
+                            color: scheme.onPrimary,
+                            size: SrSizing.size16,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
 
     return Semantics(
       container: true,
       label: semanticLabel ?? [title, subtitle].whereType<String>().join(', '),
-      button: onTap != null,
+      button: enabled && (onTap != null || onLongPress != null),
+      enabled: enabled,
+      selected: selected,
       child: card,
     );
   }
@@ -111,6 +158,7 @@ class SrCard extends StatelessWidget {
     action: action,
     trailing: trailing,
     showChevron: showChevron,
+    contentAlignment: contentAlignment,
     titleStyle: titleStyle,
     subtitleStyle: subtitleStyle,
     descriptionStyle: descriptionStyle,
@@ -223,6 +271,24 @@ class _CardVisual extends StatelessWidget {
       );
     }
 
+    if (kind == SrCardVisualKind.iconOnly) {
+      return Padding(
+        padding: vertical
+            ? const EdgeInsets.only(top: SrSpacing.space8)
+            : EdgeInsets.zero,
+        child: Align(
+          alignment: vertical ? Alignment.topCenter : Alignment.center,
+          child:
+              visual ??
+              Icon(
+                Icons.widgets_outlined,
+                color: scheme.onSurfaceVariant,
+                size: SrSizing.iconSmall,
+              ),
+        ),
+      );
+    }
+
     final child =
         visual ??
         Icon(
@@ -269,6 +335,7 @@ class _CardCopy extends StatelessWidget {
     required this.action,
     required this.trailing,
     required this.showChevron,
+    required this.contentAlignment,
     required this.titleStyle,
     required this.subtitleStyle,
     required this.descriptionStyle,
@@ -282,6 +349,7 @@ class _CardCopy extends StatelessWidget {
   final Widget? action;
   final Widget? trailing;
   final bool showChevron;
+  final SrCardContentAlignment contentAlignment;
   final TextStyle? titleStyle;
   final TextStyle? subtitleStyle;
   final TextStyle? descriptionStyle;
@@ -298,12 +366,20 @@ class _CardCopy extends StatelessWidget {
                 semanticLabel: 'Open',
               )
             : null);
+    final hasHeader =
+        tag != null ||
+        title.trim().isNotEmpty ||
+        subtitle != null ||
+        resolvedTrailing != null;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (tag != null) ...[tag!, const SizedBox(height: SrSpacing.space8)],
+        if (tag != null) ...[
+          _alignContent(tag!),
+          const SizedBox(height: SrSpacing.space8),
+        ],
         if (title.trim().isNotEmpty || resolvedTrailing != null)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -313,6 +389,7 @@ class _CardCopy extends StatelessWidget {
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
+                  textAlign: _textAlignment,
                   style:
                       titleStyle ??
                       SrTypography.heading5.copyWith(color: scheme.onSurface),
@@ -330,14 +407,15 @@ class _CardCopy extends StatelessWidget {
             subtitle!,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            textAlign: _textAlignment,
             style:
                 subtitleStyle ??
                 SrTypography.actionMedium.copyWith(color: scheme.primary),
           ),
         ],
         if (metadata != null) ...[
-          const SizedBox(height: SrSpacing.space8),
-          metadata!,
+          if (hasHeader) const SizedBox(height: SrSpacing.space8),
+          _alignContent(metadata!),
         ],
         if (description != null) ...[
           const SizedBox(height: SrSpacing.space8),
@@ -345,6 +423,7 @@ class _CardCopy extends StatelessWidget {
             description!,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
+            textAlign: _textAlignment,
             style:
                 descriptionStyle ??
                 SrTypography.bodySmall.copyWith(color: scheme.onSurfaceVariant),
@@ -352,9 +431,19 @@ class _CardCopy extends StatelessWidget {
         ],
         if (action != null) ...[
           const SizedBox(height: SrSpacing.space12),
-          action!,
+          _alignContent(action!),
         ],
       ],
     );
   }
+
+  TextAlign get _textAlignment =>
+      contentAlignment == SrCardContentAlignment.center
+      ? TextAlign.center
+      : TextAlign.start;
+
+  Widget _alignContent(Widget child) =>
+      contentAlignment == SrCardContentAlignment.center
+      ? Center(child: child)
+      : child;
 }

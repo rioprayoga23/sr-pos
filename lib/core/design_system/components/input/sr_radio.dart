@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sr_pos/core/design_system/components/sr_component_size.dart';
 import 'package:sr_pos/core/design_system/foundations/sr_borders.dart';
 import 'package:sr_pos/core/design_system/foundations/sr_motion.dart';
 import 'package:sr_pos/core/design_system/foundations/sr_radii.dart';
@@ -19,6 +20,7 @@ class SrRadio<T> extends StatelessWidget {
     this.isError = false,
     this.focusNode,
     this.autofocus = false,
+    this.size = SrComponentSize.medium,
     super.key,
   });
 
@@ -30,6 +32,7 @@ class SrRadio<T> extends StatelessWidget {
   final bool isError;
   final FocusNode? focusNode;
   final bool autofocus;
+  final SrComponentSize size;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +41,9 @@ class SrRadio<T> extends StatelessWidget {
     final selected = value == groupValue;
     final callback = onChanged;
     final enabled = callback != null;
+    final isSmall = size == SrComponentSize.small;
+    final indicatorSize = isSmall ? SrSizing.size20 : SrSizing.size24;
+    final selectedIndicatorSize = isSmall ? SrSizing.size8 : SrSizing.size12;
     final indicatorColor = enabled
         ? (isError ? colors.error : colors.primary)
         : theme.disabledColor;
@@ -63,8 +69,8 @@ class SrRadio<T> extends StatelessWidget {
                 AnimatedContainer(
                   duration: SrMotion.fast,
                   curve: SrMotion.standardCurve,
-                  width: SrSizing.size24,
-                  height: SrSizing.size24,
+                  width: indicatorSize,
+                  height: indicatorSize,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
@@ -75,8 +81,8 @@ class SrRadio<T> extends StatelessWidget {
                   alignment: Alignment.center,
                   child: selected
                       ? Container(
-                          width: SrSizing.size12,
-                          height: SrSizing.size12,
+                          width: selectedIndicatorSize,
+                          height: selectedIndicatorSize,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: indicatorColor,

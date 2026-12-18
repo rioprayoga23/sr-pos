@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sr_pos/core/design_system/design_system.dart';
+import 'package:sr_pos/features/sale/domain/models/finance_entry.dart';
 import 'package:sr_pos/features/sale/domain/services/catalog_ingredient_image_picker.dart';
 import 'package:sr_pos/features/sale/presentation/view_models/sale_cubit.dart';
 import 'package:sr_pos/features/sale/presentation/view_models/sale_ui_state.dart';
 import 'package:sr_pos/features/sale/presentation/widgets/catalog_workspace.dart';
+import 'package:sr_pos/features/sale/presentation/widgets/finance_workspace.dart';
+import 'package:sr_pos/features/sale/presentation/widgets/sale_form_column.dart';
 import 'package:sr_pos/features/sale/presentation/widgets/sale_order_list.dart';
 import 'package:sr_pos/features/sale/presentation/widgets/sale_product_catalog.dart';
 
@@ -76,13 +79,18 @@ class _SaleScreenState extends State<SaleScreen> {
                   SrDivider(axis: Axis.vertical),
                   Expanded(
                     child: StreamBuilder<SaleUiState>(
-                      stream: widget.cubit.stream,
+                      stream: widget.cubit.stream.distinct(
+                        (previous, current) => !_saleStateChangedForDestination(
+                          previous,
+                          current,
+                          _selectedMainDestination,
+                        ),
+                      ),
                       initialData: widget.cubit.state,
                       builder: (context, snapshot) {
                         final state = snapshot.data ?? widget.cubit.state;
-                        if (_selectedMainDestination ==
-                            _MainNavigationDestination.cashier) {
-                          return _SaleWorkspace(
+                        return switch (_selectedMainDestination) {
+                          _MainNavigationDestination.cashier => _SaleWorkspace(
                             state: state,
                             cubit: widget.cubit,
                             searchController: _searchController,
@@ -91,17 +99,25 @@ class _SaleScreenState extends State<SaleScreen> {
                             onCashAmountSelected: _setCashAmount,
                             onClearOrder: _confirmClearOrder,
                             onCompleteSale: _completeSale,
-                          );
-                        }
-                        return CatalogWorkspace(
-                          state: state,
-                          cubit: widget.cubit,
-                          searchController: _searchController,
-                          selectedSection: _selectedCatalogSection,
-                          onSectionSelected: _selectCatalogSection,
-                          catalogIngredientImagePicker:
-                              widget.catalogIngredientImagePicker,
-                        );
+                          ),
+                          _MainNavigationDestination.catalog =>
+                            CatalogWorkspace(
+                              state: state,
+                              cubit: widget.cubit,
+                              searchController: _searchController,
+                              selectedSection: _selectedCatalogSection,
+                              onSectionSelected: _selectCatalogSection,
+                              catalogIngredientImagePicker:
+                                  widget.catalogIngredientImagePicker,
+                            ),
+                          _MainNavigationDestination.finance =>
+                            FinanceWorkspace(state: state, cubit: widget.cubit),
+                          _MainNavigationDestination.reports =>
+                            const _MainDestinationPlaceholder(
+                              title: 'Laporan',
+                              icon: Icons.assessment_outlined,
+                            ),
+                        };
                       },
                     ),
                   ),
@@ -147,29 +163,17 @@ class _SaleScreenState extends State<SaleScreen> {
   }
 
   Future<void> _confirmClearOrder(BuildContext context) async {
-    await showSrDialog<void>(
+    final confirmed = await showSrDeleteConfirmationDialog(
       context: context,
-      barrierDismissible: true,
-      dialog: SrDialog(
-        title: 'Hapus pesanan?',
-        message: 'Semua menu di pesanan ini akan dihapus.',
-        actions: [
-          SrDialogAction(
-            label: 'Kembali',
-            variant: SrButtonVariant.secondary,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          SrDialogAction(
-            label: 'Hapus pesanan',
-            onPressed: () {
-              widget.cubit.clearOrder();
-              _cashController.clear();
-              Navigator.of(context).pop();
-            },
-          ),
-        ],
-      ),
+      title: 'Hapus pesanan?',
+      message: 'Semua menu di pesanan ini akan dihapus.',
+      cancelLabel: 'Kembali',
+      semanticLabel: 'Konfirmasi hapus pesanan',
     );
+    if (confirmed != true || !mounted) return;
+
+    widget.cubit.clearOrder();
+    _cashController.clear();
   }
 
   Future<void> _completeSale(BuildContext context) async {
@@ -259,9 +263,11 @@ class _SaleScreenState extends State<SaleScreen> {
         ),
         const SizedBox(height: SrSpacing.space12),
         Align(
-          child: IconButton.filledTonal(
+          child: SrIconButton(
+            icon: Icons.print_outlined,
+            semanticLabel: 'Cetak struk',
             onPressed: () {
-              Navigator.of(context).pop();
+              closeSrDialog<void>(context);
               showSrToast(
                 context: context,
                 message: 'Integrasi cetak struk belum tersedia.',
@@ -269,15 +275,6 @@ class _SaleScreenState extends State<SaleScreen> {
                 leading: const SrIcon(Icons.print_outlined),
               );
             },
-            tooltip: 'Cetak struk',
-            style: IconButton.styleFrom(
-              backgroundColor: colors.primaryContainer,
-              fixedSize: const Size.square(SrSizing.minimumTouchTarget),
-              foregroundColor: colors.primary,
-              padding: EdgeInsets.zero,
-              shape: const CircleBorder(),
-            ),
-            icon: const SrIcon(Icons.print_outlined),
           ),
         ),
       ],
@@ -291,7 +288,7 @@ class _SaleScreenState extends State<SaleScreen> {
         semanticLabel: 'Pembayaran berhasil, ${receipt.totalLabel}',
         compact: true,
         maxWidth: _SaleLayout.paymentDialogMaxWidth,
-        onClose: () => Navigator.of(context).pop(),
+        onClose: () => closeSrDialog<void>(context),
         header: DecoratedBox(
           decoration: BoxDecoration(
             color: context.srStatusColors.success,
@@ -313,14 +310,14 @@ class _SaleScreenState extends State<SaleScreen> {
           SrDialogAction(
             label: 'Tutup',
             variant: SrButtonVariant.secondary,
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => closeSrDialog<void>(context),
           ),
           SrDialogAction(
             label: 'Transaksi baru',
             onPressed: () {
               widget.cubit.startNewSale();
               _cashController.clear();
-              Navigator.of(context).pop();
+              closeSrDialog<void>(context);
             },
           ),
         ],
@@ -328,6 +325,60 @@ class _SaleScreenState extends State<SaleScreen> {
       ),
     );
   }
+}
+
+bool _saleStateChangedForDestination(
+  SaleUiState previous,
+  SaleUiState current,
+  _MainNavigationDestination destination,
+) {
+  if (identical(previous, current)) return false;
+  return switch (destination) {
+    _MainNavigationDestination.cashier =>
+      previous.query != current.query ||
+          previous.categoryFilter != current.categoryFilter ||
+          previous.recommendedOnly != current.recommendedOnly ||
+          !identical(previous.products, current.products) ||
+          !identical(previous.cartItems, current.cartItems) ||
+          previous.selectedCustomer != current.selectedCustomer ||
+          previous.paymentMethod != current.paymentMethod ||
+          previous.cashReceivedInput != current.cashReceivedInput ||
+          previous.receipt != current.receipt,
+    _MainNavigationDestination.catalog =>
+      !identical(previous.catalogIngredients, current.catalogIngredients) ||
+          previous.catalogIngredientCount != current.catalogIngredientCount ||
+          !identical(previous.products, current.products) ||
+          previous.query != current.query ||
+          previous.categoryFilter != current.categoryFilter ||
+          previous.recommendedOnly != current.recommendedOnly,
+    _MainNavigationDestination.finance =>
+      !_financeEntriesEqual(previous.financeEntries, current.financeEntries) ||
+          !_financeEntriesEqual(
+            previous.visibleFinanceEntries,
+            current.visibleFinanceEntries,
+          ) ||
+          previous.financeSummary != current.financeSummary ||
+          previous.financePeriod != current.financePeriod ||
+          previous.financeFilter != current.financeFilter ||
+          previous.financeSearchQuery != current.financeSearchQuery ||
+          previous.financeChartMode != current.financeChartMode ||
+          previous.activeFinanceCashSession !=
+              current.activeFinanceCashSession ||
+          !identical(previous.financeCashSessions, current.financeCashSessions),
+    _MainNavigationDestination.reports => false,
+  };
+}
+
+bool _financeEntriesEqual(
+  List<FinanceEntry> previous,
+  List<FinanceEntry> current,
+) {
+  if (identical(previous, current)) return true;
+  if (previous.length != current.length) return false;
+  for (var index = 0; index < previous.length; index++) {
+    if (previous[index] != current[index]) return false;
+  }
+  return true;
 }
 
 class _SaleHeader extends StatelessWidget {
@@ -379,7 +430,7 @@ class _SaleHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Kopi Yo',
+                    'Calm Coffee',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: SrTypography.actionLarge.copyWith(
@@ -387,7 +438,7 @@ class _SaleHeader extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Outlet utama',
+                    'Outlet Utama',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: SrTypography.captionMedium.copyWith(
@@ -520,8 +571,20 @@ class _SaleSidebar extends StatelessWidget {
             const SizedBox(height: SrSpacing.space8),
             _navigationItem(
               destination: _MainNavigationDestination.catalog,
-              title: 'Katalog',
+              title: 'Master',
               icon: Icons.inventory_2_outlined,
+            ),
+            const SizedBox(height: SrSpacing.space8),
+            _navigationItem(
+              destination: _MainNavigationDestination.finance,
+              title: 'Keuangan',
+              icon: Icons.account_balance_wallet_outlined,
+            ),
+            const SizedBox(height: SrSpacing.space8),
+            _navigationItem(
+              destination: _MainNavigationDestination.reports,
+              title: 'Laporan',
+              icon: Icons.assessment_outlined,
             ),
             const Spacer(),
             if (isExpanded)
@@ -555,7 +618,42 @@ class _SaleSidebar extends StatelessWidget {
   }
 }
 
-enum _MainNavigationDestination { cashier, catalog }
+enum _MainNavigationDestination { cashier, catalog, finance, reports }
+
+class _MainDestinationPlaceholder extends StatelessWidget {
+  const _MainDestinationPlaceholder({required this.title, required this.icon});
+
+  final String title;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: colors.surfaceContainerLow,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SrIcon(icon, size: SrIconSize.extraLarge, color: colors.primary),
+            const SizedBox(height: SrSpacing.space12),
+            Text(
+              title,
+              style: SrTypography.heading3.copyWith(color: colors.onSurface),
+            ),
+            const SizedBox(height: SrSpacing.space4),
+            Text(
+              'Belum ada data untuk ditampilkan.',
+              style: SrTypography.bodySmall.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _OrderPanel extends StatelessWidget {
   const _OrderPanel({
@@ -674,66 +772,77 @@ class _OrderPanel extends StatelessWidget {
               ),
               SrDivider(),
               const SizedBox(height: SrSpacing.space8),
-              if (state.cartItems.isNotEmpty) ...[
-                SrDropdown<SalePaymentMethod>(
-                  items: SalePaymentMethod.values
-                      .map(
-                        (method) => SrDropdownItem(
-                          value: method,
-                          label: method.label,
-                          leading: SrIcon(switch (method) {
-                            SalePaymentMethod.cash => Icons.payments_outlined,
-                            SalePaymentMethod.bankTransfer =>
-                              Icons.account_balance_outlined,
-                            SalePaymentMethod.qris => Icons.qr_code_2_rounded,
-                          }, size: SrIconSize.small),
-                        ),
-                      )
-                      .toList(growable: false),
-                  value: state.paymentMethod,
-                  labelText: 'Metode pembayaran',
-                  semanticLabel: 'Pilih metode pembayaran',
-                  size: SrComponentSize.small,
-                  onChanged: state.receipt == null
-                      ? cubit.setPaymentMethod
-                      : null,
+              if (state.cartItems.isNotEmpty)
+                SaleFormColumn(
+                  children: [
+                    SrDropdown<SalePaymentMethod>(
+                      items: SalePaymentMethod.values
+                          .map(
+                            (method) => SrDropdownItem(
+                              value: method,
+                              label: method.label,
+                              leading: SrIcon(switch (method) {
+                                SalePaymentMethod.cash =>
+                                  Icons.payments_outlined,
+                                SalePaymentMethod.bankTransfer =>
+                                  Icons.account_balance_outlined,
+                                SalePaymentMethod.qris =>
+                                  Icons.qr_code_2_rounded,
+                              }, size: SrIconSize.small),
+                            ),
+                          )
+                          .toList(growable: false),
+                      value: state.paymentMethod,
+                      labelText: 'Metode pembayaran',
+                      semanticLabel: 'Pilih metode pembayaran',
+                      size: SrComponentSize.small,
+                      onChanged: state.receipt == null
+                          ? cubit.setPaymentMethod
+                          : null,
+                    ),
+                    if (state.paymentMethod == SalePaymentMethod.cash)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SrTextField(
+                            controller: cashController,
+                            labelText: 'Uang diterima',
+                            hintText: 'Contoh: Rp20.000',
+                            semanticLabel: 'Jumlah uang diterima dalam rupiah',
+                            size: SrComponentSize.small,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: const [
+                              _CashAmountInputFormatter(),
+                            ],
+                            enabled: state.receipt == null,
+                            onChanged: cubit.setCashReceivedInput,
+                          ),
+                          const SizedBox(height: SrSpacing.space8),
+                          Wrap(
+                            spacing: SrSpacing.space8,
+                            runSpacing: SrSpacing.space4,
+                            children: amountSuggestions
+                                .map((amount) {
+                                  final isExact = amount == state.totalInRupiah;
+                                  return SrFilter(
+                                    label: isExact
+                                        ? 'Pas'
+                                        : SaleCubit.formatRupiah(amount),
+                                    semanticLabel:
+                                        'Isi ${SaleCubit.formatRupiah(amount)}',
+                                    selected:
+                                        state.cashReceivedInRupiah == amount,
+                                    onSelected: state.receipt == null
+                                        ? (_) => onCashAmountSelected(amount)
+                                        : null,
+                                  );
+                                })
+                                .toList(growable: false),
+                          ),
+                        ],
+                      ),
+                  ],
                 ),
-                if (state.paymentMethod == SalePaymentMethod.cash) ...[
-                  const SizedBox(height: SrSpacing.space12),
-                  SrTextField(
-                    controller: cashController,
-                    labelText: 'Uang diterima',
-                    hintText: 'Contoh: 50000',
-                    semanticLabel: 'Jumlah uang diterima dalam rupiah',
-                    size: SrComponentSize.small,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: const [_CashAmountInputFormatter()],
-                    enabled: state.receipt == null,
-                    onChanged: cubit.setCashReceivedInput,
-                  ),
-                  const SizedBox(height: SrSpacing.space8),
-                  Wrap(
-                    spacing: SrSpacing.space8,
-                    runSpacing: SrSpacing.space4,
-                    children: amountSuggestions
-                        .map((amount) {
-                          final isExact = amount == state.totalInRupiah;
-                          return SrFilter(
-                            label: isExact
-                                ? 'Pas'
-                                : SaleCubit.formatRupiah(amount),
-                            semanticLabel:
-                                'Isi ${SaleCubit.formatRupiah(amount)}',
-                            selected: state.cashReceivedInRupiah == amount,
-                            onSelected: state.receipt == null
-                                ? (_) => onCashAmountSelected(amount)
-                                : null,
-                          );
-                        })
-                        .toList(growable: false),
-                  ),
-                ],
-              ],
               const SizedBox(height: SrSpacing.space8),
               Row(
                 children: [

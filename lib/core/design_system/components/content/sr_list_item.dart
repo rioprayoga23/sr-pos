@@ -8,6 +8,8 @@ import 'package:sr_pos/core/design_system/foundations/sr_typography.dart';
 
 enum SrListItemSelectedStyle { subtle, primary }
 
+enum SrListItemDensity { standard, compact }
+
 /// A consistent one- or two-line row for settings, menus, and result lists.
 class SrListItem extends StatelessWidget {
   const SrListItem({
@@ -19,6 +21,7 @@ class SrListItem extends StatelessWidget {
     this.selected = false,
     this.selectedStyle = SrListItemSelectedStyle.subtle,
     this.size = SrComponentSize.medium,
+    this.density = SrListItemDensity.standard,
     this.enabled = true,
     this.onTap,
     this.semanticLabel,
@@ -33,6 +36,7 @@ class SrListItem extends StatelessWidget {
   final bool selected;
   final SrListItemSelectedStyle selectedStyle;
   final SrComponentSize size;
+  final SrListItemDensity density;
   final bool enabled;
   final VoidCallback? onTap;
   final String? semanticLabel;
@@ -57,6 +61,11 @@ class SrListItem extends StatelessWidget {
     final leadingSize = isSmall
         ? SrComponentMetrics.smallListItemLeadingSize
         : SrComponentMetrics.avatarSize;
+    final minHeight = isSmall && density == SrListItemDensity.compact
+        ? SrComponentMetrics.compactListItemMinHeight
+        : isSmall
+        ? SrComponentMetrics.smallListItemMinHeight
+        : SrComponentMetrics.listItemMinHeight;
     final isLeadingOnly =
         title.isEmpty &&
         subtitle == null &&
@@ -64,11 +73,7 @@ class SrListItem extends StatelessWidget {
         trailing == null &&
         !showChevron;
     final content = ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: isSmall
-            ? SrComponentMetrics.smallListItemMinHeight
-            : SrComponentMetrics.listItemMinHeight,
-      ),
+      constraints: BoxConstraints(minHeight: minHeight),
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: isSmall

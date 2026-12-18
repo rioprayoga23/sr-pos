@@ -27,15 +27,18 @@ class SrDropdown<T> extends StatefulWidget {
     this.value,
     this.focusNode,
     this.labelText,
+    this.isRequired = false,
     this.hintText,
     this.helperText,
     this.errorText,
     this.semanticLabel,
     this.prefixIcon,
     this.size = SrComponentSize.medium,
+    this.compact = false,
     this.enabled = true,
     this.autofocus = false,
     this.menuMaxHeight,
+    this.menuWidth,
     super.key,
   }) : items = List<SrDropdownItem<T>>.unmodifiable(items),
        assert(items.isNotEmpty);
@@ -45,15 +48,22 @@ class SrDropdown<T> extends StatefulWidget {
   final ValueChanged<T?>? onChanged;
   final FocusNode? focusNode;
   final String? labelText;
+
+  /// Shows a semantic asterisk after [labelText] and exposes the field as required.
+  final bool isRequired;
   final String? hintText;
   final String? helperText;
   final String? errorText;
   final String? semanticLabel;
   final Widget? prefixIcon;
   final SrComponentSize size;
+
+  /// Uses the smallest visual footprint for compact filter controls.
+  final bool compact;
   final bool enabled;
   final bool autofocus;
   final double? menuMaxHeight;
+  final double? menuWidth;
 
   @override
   State<SrDropdown<T>> createState() => _SrDropdownState<T>();
@@ -112,7 +122,9 @@ class _SrDropdownState<T> extends State<SrDropdown<T>> {
         : widget.items.firstWhere((item) => item.value == widget.value);
 
     final dropdown = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+      constraints: BoxConstraints(
+        minHeight: widget.compact ? 0 : kMinInteractiveDimension,
+      ),
       child: InputDecorator(
         isEmpty: selectedItem == null,
         isFocused: _focusNode.hasFocus,
@@ -120,10 +132,12 @@ class _SrDropdownState<T> extends State<SrDropdown<T>> {
           context,
           valueStyle: valueStyle,
           labelText: widget.labelText,
+          isRequired: widget.isRequired,
           hintText: widget.hintText,
           helperText: widget.helperText,
           errorText: widget.errorText,
           size: widget.size,
+          compact: widget.compact,
           prefixIcon: widget.prefixIcon,
         ).copyWith(enabled: enabled),
         child: DropdownButtonHideUnderline(
@@ -131,9 +145,11 @@ class _SrDropdownState<T> extends State<SrDropdown<T>> {
             value: widget.value,
             isExpanded: true,
             isDense: true,
+            padding: widget.compact ? EdgeInsets.zero : null,
             focusNode: _focusNode,
             autofocus: widget.autofocus,
             menuMaxHeight: widget.menuMaxHeight,
+            menuWidth: widget.menuWidth,
             style: valueStyle,
             onChanged: enabled ? widget.onChanged : null,
             items: widget.items
@@ -154,6 +170,7 @@ class _SrDropdownState<T> extends State<SrDropdown<T>> {
       label: widget.semanticLabel ?? widget.labelText,
       value: selectedItem?.label,
       enabled: enabled,
+      hint: widget.isRequired ? 'Wajib diisi' : null,
       child: dropdown,
     );
   }

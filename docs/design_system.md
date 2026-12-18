@@ -111,10 +111,10 @@ exists.
 | --- | --- |
 | Assets | Icon, Image, File Picker, Video, Avatar |
 | Informative | Banner, Toast, Dialog, Tooltip, Badge |
-| Control | Button, Content Switcher, Action Sheet, Filter, Tabs |
-| Input | Checkbox, Radio Button, Toggle, Star Rating, Slider, Number Input, Text Field, Text Area, Dropdown, Search Bar |
+| Control | Button, Icon Button, Content Switcher, Action Sheet, Filter, Tabs |
+| Input | Checkbox, Radio Button, Toggle, Star Rating, Slider, Number Input, Text Field, Text Area, Dropdown, Date Picker Field, Search Bar |
 | Navigation | Tab Bar, Nav Bar |
-| Content | Tag, List Item, List Title, Divider, Calendar, Accordion, Card |
+| Content | Tag, List Item, List Title, Divider, Calendar, Accordion, Card, Summary Row |
 | Progress | Progress Bar, Pagination Dots, Loader, Stepper |
 | Chat | Message Bubble, Message Input |
 | Map | Map, Location Pin |
@@ -127,19 +127,27 @@ The following list records only names, states, or compositions visible in the
 relevant Layers/nodes. It does not define sizes, spacing, radii, or other visual
 values that have not been extracted.
 
-- **Button**: Primary, Secondary, and Tertiary. Figma spells the third variant
-  `Terciary`; the implementation uses `Tertiary` and retains a note about the
-  typo for traceability. SR-POS also provides a `destructive` variant (not a
-  Figma variant) with a foreground from semantic `ColorScheme.error` and the
-  same text-button layout.
-- **Dialog**: 2-button and 3-button variants. `SrDialog` accepts flexible body
-  `children` between its title/message and actions, an optional upper-right
-  close affordance, compact spacing, and a per-dialog width cap. The default
-  maximum width of 640 logical pixels is an implementation assumption for
-  tablet/desktop layouts.
+- **Button**: Primary, Secondary, Tertiary, and destructive text actions.
+  Filled secondary and destructive variants are available for compact action
+  groups, using semantic theme colors.
+- **Dialog**: `SrDialog` accepts flexible body `children` between its
+  title/message and actions, an optional upper-right close affordance, compact
+  spacing, a trailing title control, and a per-dialog width cap. The body scrolls
+  when the available height is reduced, including while the software keyboard
+  is open, while the title and actions remain visible. Its action layout can be automatic,
+  horizontal, or vertical; individual actions can select a core component size.
+  `showSrDialog` keeps only the top dialog visible in nested flows. Closing it
+  restores the previous dialog, including through backdrop or system-back
+  dismissal. Dialog actions use `closeSrDialog` to preserve the stack and return
+  their result to the caller.
+  The default maximum width of 640 logical pixels is an implementation
+  assumption for tablet/desktop layouts.
 - **Badge**: A dot uses an `8 × 8` circle; a one-digit count uses `CircleBorder`
   within `24 × 24` square constraints; longer counts and labels use a pill shape
   with a minimum height of `24`.
+- **Dropdown**: The optional compact density uses the smallest visual footprint
+  for filter controls. Its menu width can remain wider than the trigger so
+  long options remain readable.
 - **Content Switcher**: section/item layers and a container; the reference shows
   compositions with 2 to 4 segments.
 - **Action Sheet**: `.Action` and `Action Sheet`.
@@ -154,7 +162,9 @@ values that have not been extracted.
 - **Card**:
   vertical composition with media/icon/avatar, title, subtitle, description,
   optional tag, and optional button; horizontal composition with
-  media/avatar/icon and an optional trailing button/chevron.
+  media/avatar/icon and an optional trailing button/chevron. The selected state
+  uses the primary focus border and a check indicator, exposes selection
+  semantics, and supports tap and long-press callbacks.
 
 Each component provides an intent-based API and gets visual values from the
 theme/tokens. Development of a new variant must document:

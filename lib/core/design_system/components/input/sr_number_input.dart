@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sr_pos/core/design_system/components/input/sr_input_decoration.dart';
 import 'package:sr_pos/core/design_system/components/sr_component_size.dart';
 import 'package:sr_pos/core/design_system/foundations/sr_radii.dart';
 import 'package:sr_pos/core/design_system/foundations/sr_spacing.dart';
@@ -13,6 +14,7 @@ class SrNumberInput extends StatelessWidget {
     this.max,
     this.step = 1,
     this.label,
+    this.isRequired = false,
     this.errorText,
     this.semanticLabel,
     this.size = SrComponentSize.medium,
@@ -27,6 +29,9 @@ class SrNumberInput extends StatelessWidget {
   final int? max;
   final int step;
   final String? label;
+
+  /// Shows a semantic asterisk after [label] and exposes the control as required.
+  final bool isRequired;
   final String? errorText;
   final String? semanticLabel;
   final SrComponentSize size;
@@ -54,6 +59,7 @@ class SrNumberInput extends StatelessWidget {
       label: semanticLabel ?? label,
       value: value.toString(),
       enabled: enabled,
+      hint: isRequired ? 'Wajib diisi' : null,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: colors.surfaceContainerLow,
@@ -103,7 +109,7 @@ class SrNumberInput extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (label case final label?) ...[
-          Text(
+          srInputLabelText(
             label,
             style:
                 (size == SrComponentSize.small
@@ -112,6 +118,8 @@ class SrNumberInput extends StatelessWidget {
                     ?.copyWith(
                       color: enabled ? colors.onSurface : theme.disabledColor,
                     ),
+            requiredIndicatorColor: colors.error,
+            isRequired: isRequired,
           ),
           SizedBox(
             height: size == SrComponentSize.small
